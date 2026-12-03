@@ -7,12 +7,14 @@ import {
   generateMoreReuseIdeas,
   getHealthStatus,
 } from '../api/_lib/geminiService.ts';
+import { createPhoneBridgeRouter } from './phoneBridge.ts';
 
 const app = express();
 const PORT = Number(process.env.PORT || 3001);
 
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
+app.use('/api', createPhoneBridgeRouter());
 
 app.get('/api/health', (_req, res) => {
   res.json(getHealthStatus());
@@ -46,9 +48,9 @@ app.post('/api/more-reuse-ideas', async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   const status = getHealthStatus();
   console.log(
-    `[RE:CYCLE AI API] Listening on http://localhost:${PORT} (Gemini configured: ${status.geminiConfigured}, model: ${status.model})`,
+    `[RE:CYCLE AI API] Listening on http://0.0.0.0:${PORT} (Gemini configured: ${status.geminiConfigured}, model: ${status.model})`,
   );
 });

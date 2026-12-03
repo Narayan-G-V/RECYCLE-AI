@@ -6,6 +6,7 @@ import { AdminPage } from './pages/AdminPage.tsx';
 import { HistoryPage } from './pages/HistoryPage.tsx';
 import { ImpactPage } from './pages/ImpactPage.tsx';
 import { OverviewPage } from './pages/OverviewPage.tsx';
+import { PhoneConnectPage } from './pages/PhoneConnectPage.tsx';
 import { ReusePage } from './pages/ReusePage.tsx';
 import { ScannerPage } from './pages/ScannerPage.tsx';
 import { SegregationPage } from './pages/SegregationPage.tsx';
@@ -43,6 +44,10 @@ const PageRouter: React.FC = () => {
 };
 
 export function App() {
+  if (typeof window !== 'undefined' && window.location.pathname === '/connect') {
+    return <PhoneConnectPage />;
+  }
+
   return (
     <AppProvider>
       <Layout>

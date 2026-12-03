@@ -10,12 +10,14 @@ import {
   Recycle,
   RefreshCw,
   ShieldAlert,
+  Smartphone,
   Sparkles,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
 import type { ScanRecord, WasteAnalysisResult } from '../../shared/types.ts';
+import { PhoneConnectModal } from '../components/PhoneConnectModal.tsx';
 import { RecoveryLogger } from '../components/RecoveryLogger.tsx';
 import { useApp } from '../context/AppContext.tsx';
 import { DEMO_SAMPLE_PRESETS, type DemoSamplePreset } from '../data/demoData.ts';
@@ -42,6 +44,7 @@ export const ScannerPage: React.FC = () => {
   const [cameraSessionId, setCameraSessionId] = useState(0);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [capturedFromCamera, setCapturedFromCamera] = useState(false);
+  const [isPhoneModalOpen, setIsPhoneModalOpen] = useState(false);
 
   const [activeResult, setActiveResult] = useState<WasteAnalysisResult | null>(null);
   const [activeScanRecord, setActiveScanRecord] = useState<ScanRecord | null>(null);
@@ -206,21 +209,17 @@ export const ScannerPage: React.FC = () => {
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  const handleAnalyze = async () => {
-    if (!prepared) {
-      setErrorMsg('Please upload or capture an image of a waste item first.');
-      return;
-    }
+  const runAnalysis = async (targetPrepared: PreparedImage) => {
     setErrorMsg(null);
     setIsAnalyzing(true);
     try {
       const result = await requestWasteAnalysis({
-        imageBase64: prepared.apiBase64,
-        mimeType: prepared.mimeType,
+        imageBase64: targetPrepared.apiBase64,
+        mimeType: targetPrepared.mimeType,
         notes: notes.trim() || undefined,
       });
       setActiveResult(result);
-      const saved = await addScanRecord(result, prepared.thumbnailDataUrl);
+      const saved = await addScanRecord(result, targetPrepared.thumbnailDataUrl);
       setActiveScanRecord(saved);
     } catch (err: unknown) {
       if (err instanceof ApiClientError) {
@@ -230,6 +229,36 @@ export const ScannerPage: React.FC = () => {
       }
     } finally {
       setIsAnalyzing(false);
+    }
+  };
+
+  const handleAnalyze = async () => {
+    if (!prepared) {
+      setErrorMsg('Please upload or capture an image of a waste item first.');
+      return;
+    }
+    await runAnalysis(prepared);
+  };
+
+  const handlePhonePhotoReceived = async (file: File) => {
+    setIsPhoneModalOpen(false);
+    closeCamera();
+    setCameraError(null);
+    setErrorMsg(null);
+    setActiveResult(null);
+    setActiveScanRecord(null);
+    try {
+      const processed = await prepareImageForAnalysis(file);
+      setPrepared(processed);
+      setActivePreviewUrl(processed.previewDataUrl);
+      setCapturedFromCamera(false);
+      await runAnalysis(processed);
+    } catch (err: unknown) {
+      setPrepared(null);
+      setActivePreviewUrl(null);
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Failed to process image received from phone.',
+      );
     }
   };
 
@@ -426,6 +455,18 @@ export const ScannerPage: React.FC = () => {
                 {isCameraOpen ? 'Restart Camera' : 'Use Camera'}
               </button>
             </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                closeCamera();
+                setIsPhoneModalOpen(true);
+              }}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <Smartphone className="h-4 w-4 text-forest-600" />
+              Scan Using Phone
+            </button>
 
             {cameraError && (
               <div
@@ -745,6 +786,12 @@ export const ScannerPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      <PhoneConnectModal
+        isOpen={isPhoneModalOpen}
+        onClose={() => setIsPhoneModalOpen(false)}
+        onPhotoReceived={handlePhonePhotoReceived}
+      />
     </div>
   );
 };
