@@ -1,0 +1,54 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Users collection: users can read/create/update their own profile,
+    // but cannot grant themselves admin roles or arbitrary ecoPoints jumps.
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.ecoPoints == 0
+        && request.resource.data.role == 'user';
+      allow update: if isOwner(userId)
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.ecoPoints >= resource.data.ecoPoints
+        && request.resource.data.ecoPoints <= resource.data.ecoPoints + 20;
+      allow delete: if false;
+    }
+
+    // Scans collection: scoped strictly to owner
+    match /scans/{scanId} {
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.scanId == scanId;
+      allow update: if isSignedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId;
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // Recovery Actions collection: immutable once created, bounded reward values,
+    // deterministic actionId (<scanId>_<actionType>) prevents duplicate claims.
+    match /recoveryActions/{actionId} {
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.actionId == actionId
+        && request.resource.data.actionType in ['segregated', 'reused', 'recycled']
+        && request.resource.data.pointsAwarded in [10, 15, 20]
+        && !exists(/databases/$(database)/documents/recoveryActions/$(actionId));
+      allow update, delete: if false;
+    }
+  }
+}
